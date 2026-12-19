@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Favourites — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="page-pad">
+                    <div class="sec-head">
+                        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" data-back>&larr; Back</button>
+                            <div>
+                                <h2>Saved favourites</h2>
+                                <p class="muted">Vehicles you bookmarked for quick comparison and booking.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="favourites-grid" class="cards-grid cols-3">
+                        <div class="loading-state"><span class="spinner"></span>Loading favourites...</div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            const user = await App.verifySession();
+            if (!user) {
+                window.location.href = '/login.html?redirect=/favourites.html';
+                return;
+            }
+            if (user.role === 'ADMIN') {
+                window.location.href = '/admin.html';
+                return;
+            }
+            App.initShell('favourites');
+
+            function renderFavs() {
+                const list = App.state.vehicles.filter(v => App.state.favourites.includes(v.vehicleId));
+                document.getElementById('favourites-grid').innerHTML = list.length
+                    ? list.map(v => App.buildVehicleCard(v)).join('')
+                    : `<div class="clean-panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">No favourites saved yet. Click the heart icon on any vehicle card.</div>`;
+            }
+
+            async function load() {
+                App.state.vehicles = await App.api('/api/vehicles');
+                renderFavs();
+            }
+
+            App.setFavCallback(renderFavs);
+            App.state.onBookingSuccess = load;
+            load();
+        })();
+    </script>
+</body>
+</html>

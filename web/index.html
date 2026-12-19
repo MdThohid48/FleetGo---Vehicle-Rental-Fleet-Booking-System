@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fleet Go — Vehicle Rental &amp; Fleet Booking</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="home-wrap">
+                    <div class="home-hero">
+                        <div class="home-hero-text">
+                            <span class="subtle-pill">Hourly &amp; Daily Vehicle Rental</span>
+                            <h1>Simple, transparent vehicle rentals.</h1>
+                            <p>Explore our curated fleet of cars, motorcycles, and electric scooters. Live availability, upfront hourly rates, and optional coverage built in.</p>
+                            <div class="hero-btns">
+                                <a href="/vehicles.html" class="btn btn-dark btn-lg" style="text-decoration:none;">Browse vehicles</a>
+                                <a href="/rental-history.html" class="btn btn-outline btn-lg" style="text-decoration:none;">Rental history</a>
+                            </div>
+                            <div class="hero-kpis">
+                                <div><strong id="home-stat-total">—</strong><span>Total vehicles</span></div>
+                                <div><strong id="home-stat-avail">—</strong><span>Available now</span></div>
+                                <div><strong>10%</strong><span>24h+ savings</span></div>
+                            </div>
+                        </div>
+                        <div class="home-hero-card">
+                            <div class="spotlight-head">
+                                <span class="rating-pill"><span class="star">★</span> 4.9 <em>(Featured)</em></span>
+                                <span class="tag-light" id="spot-status">AVAILABLE</span>
+                            </div>
+                            <div class="spotlight-img">
+                                <img id="spot-img" src="/assets/car-sedan.png" alt="Featured vehicle" />
+                            </div>
+                            <div class="spotlight-foot">
+                                <div>
+                                    <h3 id="spot-title">Loading...</h3>
+                                    <p id="spot-sub">Please wait</p>
+                                </div>
+                                <div class="price-display">
+                                    <strong id="spot-price">$0.00</strong><span>/ hour</span>
+                                </div>
+                            </div>
+                            <button class="btn btn-dark" style="width:100%;margin-top:14px;" id="spot-book-btn">Book now</button>
+                        </div>
+                    </div>
+
+                    <!-- Search & Wheeler Type Selector on Home Page -->
+                    <form class="home-search-bar" id="home-search-form">
+                        <input type="search" id="home-search-q" placeholder="Search by brand, model, or registration plate..." aria-label="Search vehicles" />
+                        <select id="home-wheeler-select" aria-label="Wheeler type">
+                            <option value="ALL">All Wheeler Types</option>
+                            <option value="2">Two Wheeler (Bikes &amp; Scooters)</option>
+                            <option value="3">Three Wheeler (Urban EV / CNG)</option>
+                            <option value="4">Four Wheeler (Cars &amp; SUVs)</option>
+                        </select>
+                        <button type="submit" class="btn btn-dark">Search vehicles</button>
+                    </form>
+
+                    <div class="home-section">
+                        <div class="sec-head">
+                            <h2>Browse by wheeler type</h2>
+                            <a href="/vehicles.html" class="link-btn" style="text-decoration:none;">View all &rarr;</a>
+                        </div>
+                        <div class="cat-grid">
+                            <a href="/vehicles.html?wheeler=2" class="cat-tile" style="text-decoration:none;color:inherit;">
+                                <img src="/assets/bike-sport.png" alt="Two Wheelers" />
+                                <div class="cat-tile-info">
+                                    <div><h3>Two Wheelers</h3><p>Bikes &amp; Electric Scooters</p></div>
+                                    <span class="tile-price">From $4.25/hr</span>
+                                </div>
+                            </a>
+                            <a href="/vehicles.html?wheeler=3" class="cat-tile" style="text-decoration:none;color:inherit;">
+                                <img src="/assets/scooter-ev.png" alt="Three Wheelers" />
+                                <div class="cat-tile-info">
+                                    <div><h3>Three Wheelers</h3><p>Compact Urban EV &amp; CNG</p></div>
+                                    <span class="tile-price">From $6.00/hr</span>
+                                </div>
+                            </a>
+                            <a href="/vehicles.html?wheeler=4" class="cat-tile" style="text-decoration:none;color:inherit;">
+                                <img src="/assets/car-ev.png" alt="Four Wheelers" />
+                                <div class="cat-tile-info">
+                                    <div><h3>Four Wheelers</h3><p>Sedans, SUVs &amp; EVs</p></div>
+                                    <span class="tile-price">From $15.00/hr</span>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="home-section">
+                        <div class="sec-head">
+                            <h2>Available right now</h2>
+                            <a href="/vehicles.html" class="link-btn" style="text-decoration:none;">See full fleet &rarr;</a>
+                        </div>
+                        <div id="home-featured-grid" class="cards-grid cols-3">
+                            <div class="loading-state"><span class="spinner"></span>Loading featured vehicles...</div>
+                        </div>
+                    </div>
+
+                    <div class="home-section hidden" id="home-recents-section">
+                        <div class="sec-head">
+                            <h2>Your recent rentals</h2>
+                            <a href="/rental-history.html" class="link-btn" style="text-decoration:none;">View all history &rarr;</a>
+                        </div>
+                        <div id="home-recents-list" class="recents-list"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            await App.verifySession();
+            if (App.state.user && App.state.user.role === 'ADMIN') {
+                window.location.href = '/admin.html';
+                return;
+            }
+            App.initShell('home');
+
+            document.getElementById('home-search-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const q = document.getElementById('home-search-q').value.trim();
+                const wheeler = document.getElementById('home-wheeler-select').value;
+                const params = new URLSearchParams();
+                if (q) params.set('q', q);
+                if (wheeler !== 'ALL') params.set('wheeler', wheeler);
+                window.location.href = `/vehicles.html${params.toString() ? '?' + params.toString() : ''}`;
+            });
+
+            async function loadHome() {
+                const [metrics, vehicles] = await Promise.all([
+                    App.api('/api/metrics'),
+                    App.api('/api/vehicles')
+                ]);
+                App.state.vehicles = vehicles;
+                document.getElementById('home-stat-total').textContent = metrics.totalVehicles;
+                document.getElementById('home-stat-avail').textContent = metrics.availableVehicles;
+
+                const avail = vehicles.filter(v => v.availabilityStatus === 'AVAILABLE');
+                document.getElementById('home-featured-grid').innerHTML = avail.slice(0, 3).map(v => App.buildVehicleCard(v)).join('');
+
+                const spot = avail.find(v => v.category === 'CAR') || avail[0];
+                if (spot) {
+                    document.getElementById('spot-img').src = spot.imageUrl;
+                    document.getElementById('spot-title').textContent = `${spot.brand} ${spot.vehicleName}`;
+                    document.getElementById('spot-sub').textContent = App.formatSpecs(spot);
+                    document.getElementById('spot-price').textContent = `$${Number(spot.pricePerHour).toFixed(2)}`;
+                    document.getElementById('spot-status').textContent = spot.availabilityStatus;
+                    document.getElementById('spot-book-btn').onclick = () => App.openBookingModal(spot.vehicleId);
+                }
+
+                if (App.state.user && App.state.user.role === 'USER') {
+                    const sec = document.getElementById('home-recents-section');
+                    sec.classList.remove('hidden');
+                    const my = await App.api('/api/bookings/my');
+                    const listEl = document.getElementById('home-recents-list');
+                    listEl.innerHTML = my.length
+                        ? my.slice(0, 3).map(b => `
+                            <div class="recent-item">
+                                <img class="recent-thumb" src="${b.vehicle.imageUrl}" alt="${b.vehicle.vehicleName}" />
+                                <div class="recent-info">
+                                    <h4>${b.vehicle.brand} ${b.vehicle.vehicleName}</h4>
+                                    <p>Booking #${b.bookingId} · ${b.costBreakdown.rentalHours}h</p>
+                                </div>
+                                <div class="recent-right">
+                                    <span class="tag-light tag-${b.status}">${b.status}</span>
+                                    <div class="recent-cost"><strong>$${Number(b.costBreakdown.totalCost).toFixed(2)}</strong><span>Total</span></div>
+                                </div>
+                            </div>
+                        `).join('')
+                        : `<div class="clean-panel" style="text-align:center;color:var(--muted);">No rentals yet.</div>`;
+                }
+            }
+
+            App.setFavCallback(loadHome);
+            App.state.onBookingSuccess = loadHome;
+            loadHome();
+        })();
+    </script>
+</body>
+</html>

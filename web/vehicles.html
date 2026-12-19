@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vehicles — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="catalog-layout">
+                    <!-- Hidden by default -->
+                    <aside class="filter-panel collapsed" id="filter-panel">
+                        <div class="filter-header">
+                            <h3>Filter by</h3>
+                            <div style="display:flex;gap:10px;align-items:center;">
+                                <button class="reset-btn" id="btn-reset-filters">Reset all</button>
+                                <button class="icon-btn" id="btn-close-filters" style="font-size:1.25rem;" title="Hide filters">&times;</button>
+                            </div>
+                        </div>
+
+                        <div class="filter-group">
+                            <span class="filter-label">RENTAL TYPE</span>
+                            <div class="seg-group" id="rental-type-group">
+                                <button class="seg-btn active" data-rental="any">Any</button>
+                                <button class="seg-btn" data-rental="day">Per day</button>
+                                <button class="seg-btn" data-rental="hour">Per hour</button>
+                            </div>
+                        </div>
+
+                        <div class="filter-group switch-row">
+                            <span class="filter-label" style="margin:0;">AVAILABLE NOW ONLY</span>
+                            <label class="switch">
+                                <input type="checkbox" id="only-available-toggle" />
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="filter-group">
+                            <span class="filter-label">PRICE RANGE / HOUR</span>
+                            <div class="histogram" id="price-histogram" aria-hidden="true"></div>
+                            <div class="range-inputs">
+                                <div class="range-box"><span>FROM</span><input type="number" id="min-price-input" value="0" min="0" step="1" /></div>
+                                <div class="range-box"><span>TO</span><input type="number" id="max-price-input" value="50" min="1" step="1" /></div>
+                            </div>
+                        </div>
+
+                        <div class="filter-group">
+                            <span class="filter-label">SEARCH</span>
+                            <input type="search" id="search-input" class="full-input" placeholder="Brand, model, plate..." />
+                        </div>
+
+                        <div class="filter-group">
+                            <span class="filter-label">VEHICLE TYPE</span>
+                            <div class="check-grid">
+                                <label class="check-item"><input type="checkbox" class="cat-check" value="CAR" checked /><span>Car (4 Wheeler)</span></label>
+                                <label class="check-item"><input type="checkbox" class="cat-check" value="THREE_WHEELER" checked /><span>Three Wheeler</span></label>
+                                <label class="check-item"><input type="checkbox" class="cat-check" value="BIKE" checked /><span>Bike (2 Wheeler)</span></label>
+                                <label class="check-item"><input type="checkbox" class="cat-check" value="ELECTRIC_SCOOTER" checked /><span>Electric Scooter (2 Wheeler)</span></label>
+                            </div>
+                        </div>
+
+                        <div class="filter-group">
+                            <span class="filter-label">PROTECTION</span>
+                            <label class="check-item">
+                                <input type="checkbox" id="insurable-only-toggle" />
+                                <span>Coverage eligible only</span>
+                            </label>
+                        </div>
+                    </aside>
+
+                    <div class="catalog-main">
+                        <div class="catalog-header">
+                            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-outline btn-sm" data-back>&larr; Back</button>
+                                <h2 id="catalog-count-heading">Vehicles to rent</h2>
+                                <button class="btn btn-outline btn-sm" id="btn-toggle-filters">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px;"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                                    <span id="toggle-filters-label">Filters</span>
+                                </button>
+                            </div>
+                            <form class="inline-search-row" id="top-search-form">
+                                <input type="search" id="top-search-input" placeholder="Search brand, model, or plate..." aria-label="Search vehicles" />
+                                <button type="submit" class="btn btn-dark btn-sm">Search</button>
+                            </form>
+                            <select id="sort-select" class="sort-select" aria-label="Sort vehicles">
+                                <option value="default">Sort: Recommended</option>
+                                <option value="price-asc">Price: Low to High</option>
+                                <option value="price-desc">Price: High to Low</option>
+                                <option value="name">Name: A–Z</option>
+                            </select>
+                        </div>
+
+                        <div class="wheeler-tabs" id="wheeler-tabs">
+                            <button type="button" class="wheeler-tab active" data-wheeler="ALL">All Vehicles</button>
+                            <button type="button" class="wheeler-tab" data-wheeler="2">Two Wheeler</button>
+                            <button type="button" class="wheeler-tab" data-wheeler="3">Three Wheeler</button>
+                            <button type="button" class="wheeler-tab" data-wheeler="4">Four Wheeler</button>
+                        </div>
+                        <div id="fleet-grid" class="cards-grid cols-3">
+                            <div class="loading-state"><span class="spinner"></span>Loading fleet...</div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            await App.verifySession();
+            if (App.state.user && App.state.user.role === 'ADMIN') {
+                window.location.href = '/admin.html';
+                return;
+            }
+            App.initShell('vehicles');
+
+            let rentalType = 'any';
+            let wheelerFilter = 'ALL';
+            const params = new URLSearchParams(window.location.search);
+            const initialCat = params.get('category');
+            const initialWheeler = params.get('wheeler');
+            const initialQuery = params.get('q') || '';
+            if (initialCat) {
+                document.querySelectorAll('.cat-check').forEach(cb => { cb.checked = cb.value === initialCat; });
+            }
+            if (initialWheeler && ['2', '3', '4'].includes(initialWheeler)) {
+                wheelerFilter = initialWheeler;
+                document.querySelectorAll('.wheeler-tab').forEach(t => t.classList.toggle('active', t.dataset.wheeler === wheelerFilter));
+            }
+            if (initialQuery) {
+                document.getElementById('top-search-input').value = initialQuery;
+                document.getElementById('search-input').value = initialQuery;
+            }
+
+            const filterPanel = document.getElementById('filter-panel');
+            const toggleLabel = document.getElementById('toggle-filters-label');
+            function toggleFilters(forceOpen) {
+                const collapsed = typeof forceOpen === 'boolean' ? !forceOpen : !filterPanel.classList.contains('collapsed');
+                filterPanel.classList.toggle('collapsed', collapsed);
+                toggleLabel.textContent = collapsed ? 'Filters' : 'Hide filters';
+            }
+            document.getElementById('btn-toggle-filters').addEventListener('click', () => toggleFilters());
+            document.getElementById('btn-close-filters').addEventListener('click', () => toggleFilters(false));
+
+            function renderHistogram() {
+                const minVal = Number(document.getElementById('min-price-input').value || 0);
+                const maxVal = Number(document.getElementById('max-price-input').value || 50);
+                const heights = [18, 28, 36, 48, 62, 74, 88, 96, 82, 76, 68, 54, 46, 58, 70, 52, 40, 34, 42, 30, 22, 18];
+                document.getElementById('price-histogram').innerHTML = heights.map((h, i) => {
+                    const barPrice = (i / (heights.length - 1)) * 50;
+                    return `<div class="hist-bar ${barPrice >= minVal && barPrice <= maxVal ? 'in-range' : ''}" style="height:${h}%"></div>`;
+                }).join('');
+            }
+
+            function renderGrid() {
+                const selectedCats = Array.from(document.querySelectorAll('.cat-check:checked')).map(cb => cb.value);
+                const availOnly = document.getElementById('only-available-toggle').checked;
+                const insOnly = document.getElementById('insurable-only-toggle').checked;
+                const q = (document.getElementById('top-search-input').value || document.getElementById('search-input').value).trim().toLowerCase();
+                const minP = Number(document.getElementById('min-price-input').value || 0);
+                const maxP = Number(document.getElementById('max-price-input').value || 9999);
+                const sortMode = document.getElementById('sort-select').value;
+
+                const list = App.state.vehicles.filter(v => {
+                    if (!selectedCats.includes(v.category)) return false;
+                    if (wheelerFilter !== 'ALL' && App.getWheelerGroup(v) !== wheelerFilter) return false;
+                    if (availOnly && v.availabilityStatus !== 'AVAILABLE') return false;
+                    if (insOnly && !v.insurable) return false;
+                    if (v.pricePerHour < minP || v.pricePerHour > maxP) return false;
+                    if (q && !`${v.brand} ${v.vehicleName} ${v.registrationNumber}`.toLowerCase().includes(q)) return false;
+                    return true;
+                });
+
+                if (sortMode === 'price-asc') list.sort((a, b) => a.pricePerHour - b.pricePerHour);
+                else if (sortMode === 'price-desc') list.sort((a, b) => b.pricePerHour - a.pricePerHour);
+                else if (sortMode === 'name') list.sort((a, b) => (`${a.brand} ${a.vehicleName}`).localeCompare(`${b.brand} ${b.vehicleName}`));
+
+                document.getElementById('catalog-count-heading').textContent = `${list.length} vehicle${list.length === 1 ? '' : 's'} to rent`;
+                document.getElementById('fleet-grid').innerHTML = list.length
+                    ? list.map(v => App.buildVehicleCard(v, rentalType)).join('')
+                    : `<div class="clean-panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">No vehicles match your filters.</div>`;
+            }
+
+            async function loadVehicles() {
+                App.state.vehicles = await App.api('/api/vehicles');
+                renderHistogram();
+                renderGrid();
+            }
+
+            document.querySelectorAll('#rental-type-group .seg-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#rental-type-group .seg-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    rentalType = btn.dataset.rental;
+                    renderGrid();
+                });
+            });
+            document.getElementById('only-available-toggle').addEventListener('change', renderGrid);
+            document.getElementById('insurable-only-toggle').addEventListener('change', renderGrid);
+            document.querySelectorAll('.wheeler-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.wheeler-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    wheelerFilter = tab.dataset.wheeler;
+                    renderGrid();
+                });
+            });
+
+            document.getElementById('top-search-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                document.getElementById('search-input').value = document.getElementById('top-search-input').value;
+                renderGrid();
+            });
+
+            document.getElementById('top-search-input').addEventListener('input', (e) => {
+                document.getElementById('search-input').value = e.target.value;
+                renderGrid();
+            });
+
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                document.getElementById('top-search-input').value = e.target.value;
+                renderGrid();
+            });
+            document.getElementById('min-price-input').addEventListener('input', () => { renderHistogram(); renderGrid(); });
+            document.getElementById('max-price-input').addEventListener('input', () => { renderHistogram(); renderGrid(); });
+            document.getElementById('sort-select').addEventListener('change', renderGrid);
+            document.querySelectorAll('.cat-check').forEach(cb => cb.addEventListener('change', renderGrid));
+            document.getElementById('btn-reset-filters').addEventListener('click', () => {
+                rentalType = 'any';
+                wheelerFilter = 'ALL';
+                document.querySelectorAll('.wheeler-tab').forEach(t => t.classList.toggle('active', t.dataset.wheeler === 'ALL'));
+                document.querySelectorAll('#rental-type-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.rental === 'any'));
+                document.getElementById('only-available-toggle').checked = false;
+                document.getElementById('insurable-only-toggle').checked = false;
+                document.getElementById('search-input').value = '';
+                document.getElementById('top-search-input').value = '';
+                document.getElementById('min-price-input').value = 0;
+                document.getElementById('max-price-input').value = 50;
+                document.querySelectorAll('.cat-check').forEach(cb => { cb.checked = true; });
+                renderHistogram();
+                renderGrid();
+            });
+
+            App.setFavCallback(renderGrid);
+            App.state.onBookingSuccess = loadVehicles;
+            loadVehicles();
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rental History — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="page-pad">
+                    <div class="sec-head">
+                        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" data-back>&larr; Back</button>
+                            <div>
+                                <h2>My rental history</h2>
+                                <p class="muted" id="recents-subtitle">Loading your bookings...</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:center;">
+                            <select id="history-status-filter" class="sort-select" aria-label="Filter rental history">
+                                <option value="ALL">All statuses</option>
+                                <option value="ACTIVE">Active</option>
+                                <option value="COMPLETED">Completed</option>
+                                <option value="CANCELLED">Cancelled</option>
+                            </select>
+                            <button class="btn btn-outline btn-sm" id="btn-refresh-recents">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="metrics-row" id="history-metrics"></div>
+
+                    <div id="recents-page-list" class="recents-list">
+                        <div class="loading-state"><span class="spinner"></span>Loading rental history...</div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            const user = await App.verifySession();
+            if (!user) {
+                window.location.href = '/login.html?redirect=/rental-history.html';
+                return;
+            }
+            if (user.role === 'ADMIN') {
+                window.location.href = '/admin.html';
+                return;
+            }
+            App.initShell('history');
+            document.getElementById('recents-subtitle').textContent = `Rental log for ${user.fullName} (${user.email})`;
+
+            let myBookings = [];
+
+            function renderHistory() {
+                const filter = document.getElementById('history-status-filter').value;
+                const rows = filter === 'ALL' ? myBookings : myBookings.filter(b => b.status === filter);
+                const activeCount = myBookings.filter(b => b.status === 'ACTIVE').length;
+                const spent = myBookings.filter(b => b.status !== 'CANCELLED').reduce((s, b) => s + Number(b.costBreakdown.totalCost), 0);
+
+                document.getElementById('history-metrics').innerHTML = `
+                    <div class="metric-tile"><span>Total Bookings</span><strong>${myBookings.length}</strong></div>
+                    <div class="metric-tile"><span>Active Rentals</span><strong>${activeCount}</strong></div>
+                    <div class="metric-tile"><span>Total Spent</span><strong>$${spent.toFixed(2)}</strong></div>
+                `;
+
+                const listEl = document.getElementById('recents-page-list');
+                if (rows.length === 0) {
+                    listEl.innerHTML = `<div class="clean-panel" style="text-align:center;color:var(--muted);">No rentals match this filter. <a href="/vehicles.html">Browse vehicles</a> to book a ride.</div>`;
+                    return;
+                }
+                listEl.innerHTML = rows.map(b => `
+                    <div class="recent-item">
+                        <img class="recent-thumb" src="${b.vehicle.imageUrl}" alt="${b.vehicle.vehicleName}" />
+                        <div class="recent-info">
+                            <h4>${b.vehicle.brand} ${b.vehicle.vehicleName}</h4>
+                            <p>Booking #${b.bookingId} · ${b.costBreakdown.rentalHours}h · Plate ${b.vehicle.registrationNumber}</p>
+                        </div>
+                        <div class="recent-right">
+                            <span class="tag-light tag-${b.status}">${b.status}</span>
+                            <div class="recent-cost">
+                                <strong>$${Number(b.costBreakdown.totalCost).toFixed(2)}</strong>
+                                <span>Total</span>
+                            </div>
+                            <button class="btn btn-outline btn-sm" onclick="viewReceipt(${b.bookingId})">Receipt</button>
+                            ${b.vehicle.availabilityStatus === 'AVAILABLE'
+                                ? `<button class="btn btn-dark btn-sm" onclick="App.openBookingModal(${b.vehicle.vehicleId})">Book again</button>`
+                                : b.status === 'ACTIVE'
+                                    ? `<button class="btn btn-outline btn-sm" onclick="returnVehicle(${b.bookingId}, this)">Return</button>`
+                                    : ''}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            window.viewReceipt = (id) => {
+                const b = myBookings.find(x => x.bookingId === id);
+                if (b) App.openReceiptModal(b);
+            };
+
+            async function loadHistory(btn = null) {
+                if (btn) App.setBtnLoading(btn, true, 'Refreshing...');
+                try {
+                    const [bookings, vehicles] = await Promise.all([
+                        App.api('/api/bookings/my'),
+                        App.api('/api/vehicles')
+                    ]);
+                    myBookings = bookings;
+                    App.state.vehicles = vehicles;
+                    renderHistory();
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                } finally {
+                    if (btn) App.setBtnLoading(btn, false);
+                }
+            }
+
+            document.getElementById('history-status-filter').addEventListener('change', renderHistory);
+
+            window.returnVehicle = async (id, btn) => {
+                App.setBtnLoading(btn, true, 'Returning...');
+                try {
+                    await App.api(`/api/bookings/${id}/complete`, { method: 'POST' });
+                    App.showToast(`Booking #${id} returned.`, 'success');
+                    await loadHistory();
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                    App.setBtnLoading(btn, false);
+                }
+            };
+
+            document.getElementById('btn-refresh-recents').addEventListener('click', (e) => loadHistory(e.currentTarget));
+            App.state.onBookingSuccess = () => loadHistory();
+            loadHistory();
+        })();
+    </script>
+</body>
+</html>

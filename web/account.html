@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Account — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="page-pad">
+                    <div class="sec-head">
+                        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" data-back>&larr; Back</button>
+                            <div>
+                                <h2>My Account</h2>
+                                <p class="muted" id="acc-subtitle">Your profile and account details.</p>
+                            </div>
+                        </div>
+                        <button class="btn btn-outline" id="acc-signout-btn">Sign out</button>
+                    </div>
+
+                    <div class="account-grid">
+                        <div class="clean-panel account-profile-card">
+                            <div class="account-hero">
+                                <div class="account-avatar" id="acc-avatar">U</div>
+                                <div>
+                                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                        <h3 id="acc-name">—</h3>
+                                        <span class="role-chip" id="acc-role">USER</span>
+                                    </div>
+                                    <p class="muted" id="acc-email-sub">—</p>
+                                </div>
+                            </div>
+
+                            <div class="account-details-list">
+                                <div class="detail-row"><span class="detail-label">Full name</span><strong id="acc-detail-name">—</strong></div>
+                                <div class="detail-row"><span class="detail-label">Email address</span><strong id="acc-detail-email">—</strong></div>
+                                <div class="detail-row"><span class="detail-label">Phone number</span><strong id="acc-detail-phone">—</strong></div>
+                                <div class="detail-row"><span class="detail-label" id="acc-license-label">Driver license number</span><strong id="acc-detail-license">—</strong></div>
+                                <div class="detail-row"><span class="detail-label">Account ID</span><strong id="acc-detail-id">—</strong></div>
+                            </div>
+                        </div>
+
+                        <div class="account-side-col">
+                            <div class="clean-panel">
+                                <h3 style="margin-bottom:14px;" id="acc-summary-title">Summary</h3>
+                                <div class="metrics-row" style="margin-bottom:0;" id="acc-stats-grid"></div>
+                            </div>
+                            <div class="clean-panel">
+                                <h3 style="margin-bottom:12px;">Quick actions</h3>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;" id="acc-quick-actions">
+                                    <button type="button" class="btn btn-outline btn-sm" id="btn-edit-profile">Edit profile</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- EDIT PROFILE MODAL -->
+    <div id="profile-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" id="pm-backdrop"></div>
+        <div class="modal-card" style="max-width:460px;">
+            <div class="modal-header">
+                <h3>Edit profile</h3>
+                <button class="icon-btn" id="pm-close">&times;</button>
+            </div>
+            <form id="profile-form" class="modal-body">
+                <div class="form-group">
+                    <label for="pm-name">Full name</label>
+                    <input type="text" id="pm-name" required />
+                </div>
+                <div class="form-group">
+                    <label for="pm-phone">Phone number</label>
+                    <input type="text" id="pm-phone" required />
+                </div>
+                <div class="form-group">
+                    <label for="pm-license" id="pm-license-label">Driver license number</label>
+                    <input type="text" id="pm-license" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="pm-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-dark" id="pm-save">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            const u = await App.verifySession();
+            if (!u) {
+                window.location.href = '/login.html?redirect=/account.html';
+                return;
+            }
+            App.initShell('account');
+            document.getElementById('acc-signout-btn').addEventListener('click', App.logout);
+
+            const isAdmin = u.role === 'ADMIN';
+            const initials = (u.fullName || 'U').split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
+            document.getElementById('acc-avatar').textContent = initials || 'U';
+            document.getElementById('acc-name').textContent = u.fullName;
+            document.getElementById('acc-role').textContent = u.role;
+            document.getElementById('acc-email-sub').textContent = u.email;
+            document.getElementById('acc-subtitle').textContent = isAdmin
+                ? 'Administrator profile and fleet overview.'
+                : 'Customer profile, license details, and rental summary.';
+
+            document.getElementById('acc-detail-name').textContent = u.fullName;
+            document.getElementById('acc-detail-email').textContent = u.email;
+            document.getElementById('acc-detail-phone').textContent = u.phone || 'Not provided';
+            document.getElementById('acc-license-label').textContent = isAdmin ? 'Staff ID' : 'Driver license number';
+            document.getElementById('acc-detail-license').textContent = u.licenseNumber || 'N/A';
+            document.getElementById('acc-detail-id').textContent = `#${u.userId}`;
+
+            const statsGrid = document.getElementById('acc-stats-grid');
+            const actionsEl = document.getElementById('acc-quick-actions');
+
+            if (isAdmin) {
+                document.getElementById('acc-summary-title').textContent = 'Fleet overview';
+                const m = await App.api('/api/metrics');
+                statsGrid.innerHTML = `
+                    <div class="metric-tile"><span>Total Fleet</span><strong>${m.totalVehicles}</strong></div>
+                    <div class="metric-tile"><span>Active Bookings</span><strong>${m.activeBookings}</strong></div>
+                    <div class="metric-tile"><span>Revenue</span><strong>$${Number(m.totalRevenue).toFixed(2)}</strong></div>
+                `;
+                actionsEl.innerHTML = `<button type="button" class="btn btn-outline btn-sm" id="btn-edit-profile">Edit profile</button> <a href="/admin.html" class="btn btn-dark btn-sm" style="text-decoration:none;">Open Administration</a>`;
+            } else {
+                document.getElementById('acc-summary-title').textContent = 'My rental summary';
+                const myBookings = await App.api('/api/bookings/my');
+                const activeCount = myBookings.filter(b => b.status === 'ACTIVE').length;
+                const totalSpent = myBookings.filter(b => b.status !== 'CANCELLED').reduce((s, b) => s + Number(b.costBreakdown.totalCost), 0);
+                statsGrid.innerHTML = `
+                    <div class="metric-tile"><span>Total Rentals</span><strong>${myBookings.length}</strong></div>
+                    <div class="metric-tile"><span>Active</span><strong>${activeCount}</strong></div>
+                    <div class="metric-tile"><span>Total Spent</span><strong>$${totalSpent.toFixed(2)}</strong></div>
+                    <div class="metric-tile"><span>Favourites</span><strong>${App.state.favourites.length}</strong></div>
+                `;
+                actionsEl.innerHTML = `
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-edit-profile">Edit profile</button>
+                    <a href="/vehicles.html" class="btn btn-dark btn-sm" style="text-decoration:none;">Browse vehicles</a>
+                    <a href="/rental-history.html" class="btn btn-outline btn-sm" style="text-decoration:none;">Rental history</a>
+                    <a href="/favourites.html" class="btn btn-outline btn-sm" style="text-decoration:none;">Favourites</a>
+                `;
+            }
+
+            const pModal = document.getElementById('profile-modal');
+            const closePm = () => pModal.classList.add('hidden');
+            document.getElementById('pm-backdrop').addEventListener('click', closePm);
+            document.getElementById('pm-close').addEventListener('click', closePm);
+            document.getElementById('pm-cancel').addEventListener('click', closePm);
+            document.getElementById('btn-edit-profile').addEventListener('click', () => {
+                document.getElementById('pm-name').value = App.state.user.fullName || '';
+                document.getElementById('pm-phone').value = App.state.user.phone || '';
+                document.getElementById('pm-license').value = App.state.user.licenseNumber || '';
+                document.getElementById('pm-license-label').textContent = isAdmin ? 'Staff ID' : 'Driver license number';
+                pModal.classList.remove('hidden');
+            });
+
+            document.getElementById('profile-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('pm-save');
+                App.setBtnLoading(btn, true, 'Saving...');
+                try {
+                    const res = await App.api('/api/auth/profile', {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                            fullName: document.getElementById('pm-name').value.trim(),
+                            phone: document.getElementById('pm-phone').value.trim(),
+                            licenseNumber: document.getElementById('pm-license').value.trim()
+                        })
+                    });
+                    App.state.user = res.user;
+                    localStorage.setItem('auto_ultimate_user', JSON.stringify(res.user));
+                    document.getElementById('acc-name').textContent = res.user.fullName;
+                    document.getElementById('acc-detail-name').textContent = res.user.fullName;
+                    document.getElementById('acc-detail-phone').textContent = res.user.phone;
+                    document.getElementById('acc-detail-license').textContent = res.user.licenseNumber;
+                    App.initShell('account');
+                    closePm();
+                    App.showToast('Profile updated.', 'success');
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                } finally {
+                    App.setBtnLoading(btn, false);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

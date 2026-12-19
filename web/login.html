@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="auth-page-wrap">
+                    <div class="auth-card">
+                        <div style="margin-bottom:8px;">
+                            <button type="button" class="btn btn-outline btn-sm" data-back>&larr; Back</button>
+                        </div>
+                        <div class="auth-head">
+                            <div class="brand-mark" style="justify-content:center;margin-bottom:10px;">
+                                <svg viewBox="0 0 28 28" width="32" height="32" fill="none">
+                                    <rect x="2" y="2" width="24" height="24" rx="7" stroke="#111318" stroke-width="2.4"/>
+                                    <path d="M8 20L20 8" stroke="#111318" stroke-width="2.4" stroke-linecap="round"/>
+                                    <path d="M8 12C8 9.8 9.8 8 12 8" stroke="#111318" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                            <h2 id="auth-title">User sign in</h2>
+                            <p class="muted" id="auth-subtitle">Sign in with your account to view rentals and book vehicles.</p>
+                        </div>
+
+                        <div class="seg-group" id="auth-role-tabs" style="margin-bottom:12px;">
+                            <button type="button" class="seg-btn active" data-role="USER">User</button>
+                            <button type="button" class="seg-btn" data-role="ADMIN">Admin</button>
+                        </div>
+
+                        <div class="auth-mode-tabs" id="auth-mode-tabs">
+                            <button type="button" class="mode-tab active" data-mode="login">Sign in</button>
+                            <button type="button" class="mode-tab" data-mode="register" id="auth-register-tab">Create account</button>
+                        </div>
+
+                        <form id="auth-form" class="auth-form">
+                            <div id="auth-register-fields" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+                                <div class="form-group">
+                                    <label for="a-name">Full name</label>
+                                    <input type="text" id="a-name" placeholder="Alex Rivera" />
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label for="a-phone">Phone number</label>
+                                        <input type="text" id="a-phone" placeholder="+91 98765 43210" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="a-license">Driver license number</label>
+                                        <input type="text" id="a-license" placeholder="KA-DL-2026-4410" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="a-email">Email address</label>
+                                <input type="email" id="a-email" required placeholder="you@example.com" />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="a-password">Password</label>
+                                <input type="password" id="a-password" required minlength="6" placeholder="Enter your password" />
+                            </div>
+
+                            <button type="submit" class="btn btn-dark btn-lg" style="width:100%;" id="auth-submit-btn">
+                                Sign in as User
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            const existing = await App.verifySession();
+            if (existing) {
+                window.location.href = existing.role === 'ADMIN' ? '/admin.html' : '/account.html';
+                return;
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            let authRole = params.get('role') === 'ADMIN' ? 'ADMIN' : 'USER';
+            let authMode = (authRole === 'USER' && params.get('mode') === 'register') ? 'register' : 'login';
+            const redirectTarget = params.get('redirect');
+
+            App.initShell(authRole === 'ADMIN' ? 'admin-login' : 'login', { hideSidebar: true });
+
+            function syncUi() {
+                if (authRole === 'ADMIN') authMode = 'login';
+                document.querySelectorAll('#auth-role-tabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.role === authRole));
+                const isAdmin = authRole === 'ADMIN';
+                document.getElementById('auth-register-tab').classList.toggle('hidden', isAdmin);
+                document.getElementById('auth-mode-tabs').style.gridTemplateColumns = isAdmin ? '1fr' : '1fr 1fr';
+                document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === authMode));
+
+                const isReg = authMode === 'register' && !isAdmin;
+                document.getElementById('auth-register-fields').classList.toggle('hidden', !isReg);
+                document.getElementById('a-name').required = isReg;
+                document.getElementById('a-phone').required = isReg;
+
+                const label = isAdmin ? 'Admin' : 'User';
+                document.getElementById('auth-title').textContent = isReg ? 'Create User account' : `${label} sign in`;
+                document.getElementById('auth-subtitle').textContent = isAdmin
+                    ? 'Sign in with your administrator credentials to manage the fleet.'
+                    : (isReg ? 'Create your Fleet Go account to browse and book vehicles.' : 'Sign in with your account to view rentals and book vehicles.');
+                document.getElementById('auth-submit-btn').textContent = isReg ? 'Create account' : `Sign in as ${label}`;
+            }
+
+            document.querySelectorAll('#auth-role-tabs .seg-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    authRole = btn.dataset.role;
+                    syncUi();
+                });
+            });
+
+            document.querySelectorAll('.mode-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    if (authRole === 'ADMIN' && tab.dataset.mode === 'register') return;
+                    authMode = tab.dataset.mode;
+                    syncUi();
+                });
+            });
+
+            document.getElementById('auth-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('auth-submit-btn');
+                App.setBtnLoading(btn, true, authMode === 'register' ? 'Creating account...' : 'Signing in...');
+                try {
+                    const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+                    const payload = {
+                        role: authRole,
+                        email: document.getElementById('a-email').value.trim(),
+                        password: document.getElementById('a-password').value
+                    };
+                    if (authMode === 'register') {
+                        payload.fullName = document.getElementById('a-name').value.trim();
+                        payload.phone = document.getElementById('a-phone').value.trim();
+                        payload.licenseNumber = document.getElementById('a-license').value.trim();
+                    }
+                    const data = await App.api(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+                    localStorage.setItem('auto_ultimate_token', data.token);
+                    localStorage.setItem('auto_ultimate_user', JSON.stringify(data.user));
+                    if (data.user.role === 'ADMIN') {
+                        window.location.href = '/admin.html';
+                    } else {
+                        window.location.href = redirectTarget || '/index.html';
+                    }
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                    App.setBtnLoading(btn, false);
+                }
+            });
+
+            syncUi();
+        })();
+    </script>
+</body>
+</html>

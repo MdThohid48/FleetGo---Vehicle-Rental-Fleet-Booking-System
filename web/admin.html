@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Administration — Fleet Go</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header" id="app-header"></header>
+        <div class="app-body">
+            <aside class="sidebar" id="app-sidebar"></aside>
+            <main class="workspace">
+                <div class="page-pad">
+                    <div class="sec-head">
+                        <div>
+                            <h2>Fleet &amp; Operations Administration</h2>
+                            <p class="muted">Manage fleet vehicles, update vehicle photos, and oversee customer rental operations.</p>
+                        </div>
+                        <div style="display:flex;gap:10px;">
+                            <button class="btn btn-outline" id="btn-refresh-admin">Refresh</button>
+                            <button class="btn btn-dark" id="btn-open-add-vehicle">+ Add vehicle</button>
+                        </div>
+                    </div>
+
+                    <div class="metrics-row">
+                        <div class="metric-tile"><span>Total Fleet</span><strong id="m-total">0</strong></div>
+                        <div class="metric-tile"><span>Available</span><strong id="m-avail">0</strong></div>
+                        <div class="metric-tile"><span>Rented</span><strong id="m-rented">0</strong></div>
+                        <div class="metric-tile"><span>Maintenance</span><strong id="m-maint">0</strong></div>
+                        <div class="metric-tile"><span>Active Rentals</span><strong id="m-active">0</strong></div>
+                        <div class="metric-tile"><span>Revenue</span><strong id="m-rev">$0.00</strong></div>
+                    </div>
+
+                    <div class="clean-panel">
+                        <div class="panel-top">
+                            <h3>Fleet inventory management</h3>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Image</th>
+                                        <th>Vehicle</th>
+                                        <th>Category</th>
+                                        <th>Plate</th>
+                                        <th>Rate / hr</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-vehicles-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="clean-panel">
+                        <div class="panel-top">
+                            <h3>Customer rental records</h3>
+                            <select id="booking-status-filter" class="sort-select">
+                                <option value="ALL">All statuses</option>
+                                <option value="ACTIVE">Active</option>
+                                <option value="COMPLETED">Completed</option>
+                                <option value="CANCELLED">Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Customer</th>
+                                        <th>Vehicle</th>
+                                        <th>Duration</th>
+                                        <th>Base</th>
+                                        <th>Coverage</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Operations</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bookings-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ADD / EDIT VEHICLE MODAL (ADMIN ONLY) -->
+    <div id="vehicle-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" id="vm-backdrop"></div>
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="vm-title">Add vehicle</h3>
+                <button class="icon-btn" id="vm-close">&times;</button>
+            </div>
+            <form id="vehicle-form" class="modal-body">
+                <input type="hidden" id="vm-id" />
+
+                <div class="image-editor">
+                    <div class="image-preview-box">
+                        <img id="vm-img-preview" src="/assets/car-sedan.png" alt="Vehicle preview" />
+                    </div>
+                    <div class="image-controls">
+                        <label class="filter-label" style="margin-bottom:4px;">VEHICLE PHOTO</label>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                                Upload image
+                                <input type="file" id="vm-img-file" accept="image/png,image/jpeg,image/webp" hidden />
+                            </label>
+                            <span class="muted" style="font-size:0.76rem;" id="vm-upload-status">PNG, JPG, or WEBP (max 5 MB)</span>
+                        </div>
+                        <input type="text" id="vm-image-url" class="full-input" placeholder="/assets/car-sedan.png" style="font-size:0.82rem;" />
+                        <div class="preset-thumbs" id="vm-preset-thumbs">
+                            <img src="/assets/car-sedan.png" data-src="/assets/car-sedan.png" title="Blue Sedan" alt="Sedan preset" />
+                            <img src="/assets/car-ev.png" data-src="/assets/car-ev.png" title="White EV" alt="EV preset" />
+                            <img src="/assets/car-suv.png" data-src="/assets/car-suv.png" title="Black SUV" alt="SUV preset" />
+                            <img src="/assets/bike-sport.png" data-src="/assets/bike-sport.png" title="Sport Bike" alt="Sport bike preset" />
+                            <img src="/assets/bike-cruiser.png" data-src="/assets/bike-cruiser.png" title="Cruiser Bike" alt="Cruiser preset" />
+                            <img src="/assets/scooter-ev.png" data-src="/assets/scooter-ev.png" title="EV Scooter" alt="Scooter preset" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="vm-category">Category</label>
+                        <select id="vm-category" required>
+                            <option value="CAR">Car (4 Wheeler)</option>
+                            <option value="THREE_WHEELER">Three Wheeler</option>
+                            <option value="BIKE">Bike (2 Wheeler)</option>
+                            <option value="ELECTRIC_SCOOTER">Electric Scooter (2 Wheeler)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vm-status">Availability status</label>
+                        <select id="vm-status" required>
+                            <option value="AVAILABLE">AVAILABLE</option>
+                            <option value="RENTED">RENTED</option>
+                            <option value="MAINTENANCE">MAINTENANCE</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vm-brand">Brand</label>
+                        <input type="text" id="vm-brand" required placeholder="Toyota" />
+                    </div>
+                    <div class="form-group">
+                        <label for="vm-name">Model name</label>
+                        <input type="text" id="vm-name" required placeholder="Camry Hybrid" />
+                    </div>
+                    <div class="form-group">
+                        <label for="vm-reg">Registration number</label>
+                        <input type="text" id="vm-reg" required placeholder="KA-01-XY-9988" />
+                    </div>
+                    <div class="form-group">
+                        <label for="vm-price">Price per hour ($)</label>
+                        <input type="number" id="vm-price" step="0.25" min="1" required placeholder="18.00" />
+                    </div>
+                </div>
+
+                <div id="vm-car-fields" class="grid-3">
+                    <div class="form-group"><label for="vm-fuel">Fuel type</label><input type="text" id="vm-fuel" value="Petrol" /></div>
+                    <div class="form-group"><label for="vm-seats">Seats</label><input type="number" id="vm-seats" min="2" max="9" value="5" /></div>
+                    <div class="form-group"><label for="vm-surcharge">Fuel surcharge ($/hr)</label><input type="number" id="vm-surcharge" step="0.25" min="0" value="2.50" /></div>
+                </div>
+
+                <div id="vm-bike-fields" class="grid-2 hidden">
+                    <div class="form-group"><label for="vm-cc">Engine CC</label><input type="number" id="vm-cc" min="50" max="2500" value="155" /></div>
+                    <div class="form-group" style="justify-content:end;"><label class="check-item"><input type="checkbox" id="vm-helmet" checked /><span>Helmet included</span></label></div>
+                </div>
+
+                <div id="vm-scooter-fields" class="grid-2 hidden">
+                    <div class="form-group"><label for="vm-range">Battery range (km)</label><input type="number" id="vm-range" min="10" max="300" value="110" /></div>
+                    <div class="form-group"><label for="vm-ev-discount">EV discount (0.0 – 0.50)</label><input type="number" id="vm-ev-discount" step="0.05" min="0" max="0.5" value="0.15" /></div>
+                </div>
+
+                <div id="vm-three-fields" class="grid-2 hidden">
+                    <div class="form-group"><label for="vm-tw-fuel">Fuel type</label><input type="text" id="vm-tw-fuel" value="Electric" /></div>
+                    <div class="form-group"><label for="vm-tw-cap">Passenger capacity</label><input type="number" id="vm-tw-cap" min="1" max="6" value="3" /></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="vm-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-dark" id="vm-save-btn">Save vehicle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/common.js"></script>
+    <script>
+        (async () => {
+            const user = await App.verifySession();
+            if (!user || user.role !== 'ADMIN') {
+                window.location.href = '/login.html?role=ADMIN&redirect=/admin.html';
+                return;
+            }
+            App.initShell('admin');
+
+            let allVehicles = [];
+            let allBookings = [];
+
+            async function refreshAdmin(btn = null) {
+                if (btn) App.setBtnLoading(btn, true, 'Refreshing...');
+                try {
+                    const [m, bookings, vehicles] = await Promise.all([
+                        App.api('/api/metrics'),
+                        App.api('/api/bookings'),
+                        App.api('/api/vehicles')
+                    ]);
+                    allBookings = bookings;
+                    allVehicles = vehicles;
+                    document.getElementById('m-total').textContent = m.totalVehicles;
+                    document.getElementById('m-avail').textContent = m.availableVehicles;
+                    document.getElementById('m-rented').textContent = m.rentedVehicles;
+                    document.getElementById('m-maint').textContent = m.maintenanceVehicles;
+                    document.getElementById('m-active').textContent = m.activeBookings;
+                    document.getElementById('m-rev').textContent = `$${Number(m.totalRevenue).toFixed(2)}`;
+                    renderVehicles();
+                    renderBookings();
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                } finally {
+                    if (btn) App.setBtnLoading(btn, false);
+                }
+            }
+
+            function renderVehicles() {
+                document.getElementById('admin-vehicles-tbody').innerHTML = allVehicles.map(v => `
+                    <tr>
+                        <td><img class="admin-thumb" src="${v.imageUrl}" alt="${v.vehicleName}" /></td>
+                        <td><strong>${v.brand} ${v.vehicleName}</strong></td>
+                        <td><span class="tag-light">${v.category.replace('_', ' ')}</span></td>
+                        <td>${v.registrationNumber}</td>
+                        <td>$${Number(v.pricePerHour).toFixed(2)}</td>
+                        <td><span class="tag-light tag-${v.availabilityStatus}">${v.availabilityStatus}</span></td>
+                        <td>
+                            <button class="btn btn-outline btn-sm" onclick="editVehicle(${v.vehicleId})">Edit / Photo</button>
+                            <button class="btn btn-danger-outline btn-sm" onclick="deleteVehicle(${v.vehicleId}, this)">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            function renderBookings() {
+                const filter = document.getElementById('booking-status-filter').value;
+                const rows = filter === 'ALL' ? allBookings : allBookings.filter(b => b.status === filter);
+                const tbody = document.getElementById('bookings-tbody');
+                if (rows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No rental records found.</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = rows.map(b => `
+                    <tr>
+                        <td>#${b.bookingId}</td>
+                        <td><strong>${b.customer.fullName}</strong><br><small style="color:var(--muted)">${b.customer.email}</small></td>
+                        <td>${b.vehicle.brand} ${b.vehicle.vehicleName}<br><small style="color:var(--muted)">${b.vehicle.registrationNumber}</small></td>
+                        <td>${b.costBreakdown.rentalHours}h</td>
+                        <td>$${Number(b.costBreakdown.baseRentalCost).toFixed(2)}</td>
+                        <td>$${Number(b.costBreakdown.insuranceCost).toFixed(2)}</td>
+                        <td><strong>$${Number(b.costBreakdown.totalCost).toFixed(2)}</strong></td>
+                        <td><span class="tag-light tag-${b.status}">${b.status}</span></td>
+                        <td>
+                            <button class="btn btn-outline btn-sm" onclick="viewAdminReceipt(${b.bookingId})">Receipt</button>
+                            ${b.status === 'ACTIVE' ? `
+                                <button class="btn btn-outline btn-sm" onclick="completeBooking(${b.bookingId}, this)">Mark Returned</button>
+                                <button class="btn btn-danger-outline btn-sm" onclick="cancelBooking(${b.bookingId}, this)">Cancel</button>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            window.viewAdminReceipt = (id) => {
+                const b = allBookings.find(x => x.bookingId === id);
+                if (b) App.openReceiptModal(b);
+            };
+
+            window.completeBooking = async (id, btn) => {
+                App.setBtnLoading(btn, true, '...');
+                try {
+                    await App.api(`/api/bookings/${id}/complete`, { method: 'POST' });
+                    App.showToast(`Booking #${id} marked returned.`, 'success');
+                    await refreshAdmin();
+                } catch (err) { App.showToast(err.message, 'error'); App.setBtnLoading(btn, false); }
+            };
+
+            window.cancelBooking = async (id, btn) => {
+                const ok = await App.confirmAction('Cancel booking', `Cancel booking #${id} and release the vehicle back to AVAILABLE?`, 'Cancel booking');
+                if (!ok) return;
+                App.setBtnLoading(btn, true, '...');
+                try {
+                    await App.api(`/api/bookings/${id}/cancel`, { method: 'POST' });
+                    App.showToast(`Booking #${id} cancelled.`, 'success');
+                    await refreshAdmin();
+                } catch (err) { App.showToast(err.message, 'error'); App.setBtnLoading(btn, false); }
+            };
+
+            window.deleteVehicle = async (id, btn) => {
+                const ok = await App.confirmAction('Delete vehicle', `Permanently remove vehicle #${id} from the fleet inventory?`, 'Delete');
+                if (!ok) return;
+                App.setBtnLoading(btn, true, '...');
+                try {
+                    await App.api(`/api/vehicles/${id}`, { method: 'DELETE' });
+                    App.showToast(`Vehicle #${id} deleted.`, 'success');
+                    await refreshAdmin();
+                } catch (err) { App.showToast(err.message, 'error'); App.setBtnLoading(btn, false); }
+            };
+
+            function setModalImage(url) {
+                document.getElementById('vm-image-url').value = url;
+                document.getElementById('vm-img-preview').src = url || '/assets/car-sedan.png';
+            }
+            function toggleSubclassFields(cat) {
+                document.getElementById('vm-car-fields').classList.toggle('hidden', cat !== 'CAR');
+                document.getElementById('vm-bike-fields').classList.toggle('hidden', cat !== 'BIKE');
+                document.getElementById('vm-scooter-fields').classList.toggle('hidden', cat !== 'ELECTRIC_SCOOTER');
+                document.getElementById('vm-three-fields').classList.toggle('hidden', cat !== 'THREE_WHEELER');
+            }
+
+            const closeVm = () => document.getElementById('vehicle-modal').classList.add('hidden');
+            document.getElementById('vm-backdrop').addEventListener('click', closeVm);
+            document.getElementById('vm-close').addEventListener('click', closeVm);
+            document.getElementById('vm-cancel').addEventListener('click', closeVm);
+            document.getElementById('vm-category').addEventListener('change', (e) => toggleSubclassFields(e.target.value));
+            document.getElementById('vm-image-url').addEventListener('input', (e) => {
+                document.getElementById('vm-img-preview').src = e.target.value.trim() || '/assets/car-sedan.png';
+            });
+            document.querySelectorAll('#vm-preset-thumbs img').forEach(img => {
+                img.addEventListener('click', () => setModalImage(img.dataset.src));
+            });
+            document.getElementById('vm-img-file').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const status = document.getElementById('vm-upload-status');
+                status.innerHTML = `<span class="spinner"></span>Uploading image...`;
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    try {
+                        const res = await App.api('/api/vehicles/upload-image', { method: 'POST', body: JSON.stringify({ dataUrl: reader.result }) });
+                        setModalImage(res.imageUrl);
+                        status.textContent = 'Image uploaded.';
+                        App.showToast('Vehicle image uploaded.', 'success');
+                    } catch (err) {
+                        status.textContent = err.message;
+                        App.showToast(err.message, 'error');
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById('btn-open-add-vehicle').addEventListener('click', () => {
+                document.getElementById('vm-id').value = '';
+                document.getElementById('vm-title').textContent = 'Add vehicle';
+                document.getElementById('vehicle-form').reset();
+                document.getElementById('vm-upload-status').textContent = 'PNG, JPG, or WEBP (max 5 MB)';
+                setModalImage('/assets/car-sedan.png');
+                toggleSubclassFields('CAR');
+                document.getElementById('vehicle-modal').classList.remove('hidden');
+            });
+
+            window.editVehicle = (id) => {
+                const v = allVehicles.find(x => x.vehicleId === id);
+                if (!v) return;
+                document.getElementById('vm-id').value = v.vehicleId;
+                document.getElementById('vm-title').textContent = `Edit ${v.brand} ${v.vehicleName}`;
+                document.getElementById('vm-category').value = v.category;
+                document.getElementById('vm-status').value = v.availabilityStatus;
+                document.getElementById('vm-brand').value = v.brand;
+                document.getElementById('vm-name').value = v.vehicleName;
+                document.getElementById('vm-reg').value = v.registrationNumber;
+                document.getElementById('vm-price').value = v.pricePerHour;
+                document.getElementById('vm-upload-status').textContent = 'PNG, JPG, or WEBP (max 5 MB)';
+                setModalImage(v.imageUrl);
+                toggleSubclassFields(v.category);
+                if (v.category === 'CAR') {
+                    document.getElementById('vm-fuel').value = v.fuelType;
+                    document.getElementById('vm-seats').value = v.seatingCapacity;
+                    document.getElementById('vm-surcharge').value = v.fuelSurchargePerHour;
+                } else if (v.category === 'BIKE') {
+                    document.getElementById('vm-cc').value = v.engineCC;
+                    document.getElementById('vm-helmet').checked = !!v.helmetIncluded;
+                } else if (v.category === 'THREE_WHEELER') {
+                    document.getElementById('vm-tw-fuel').value = v.fuelType || 'Electric';
+                    document.getElementById('vm-tw-cap').value = v.passengerCapacity || 3;
+                } else {
+                    document.getElementById('vm-range').value = v.batteryRangeKm;
+                    document.getElementById('vm-ev-discount').value = v.evDiscountRate;
+                }
+                document.getElementById('vehicle-modal').classList.remove('hidden');
+            };
+
+            document.getElementById('vehicle-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('vm-save-btn');
+                App.setBtnLoading(btn, true, 'Saving...');
+                const id = document.getElementById('vm-id').value;
+                const category = document.getElementById('vm-category').value;
+                const payload = {
+                    category,
+                    availabilityStatus: document.getElementById('vm-status').value,
+                    brand: document.getElementById('vm-brand').value.trim(),
+                    vehicleName: document.getElementById('vm-name').value.trim(),
+                    registrationNumber: document.getElementById('vm-reg').value.trim(),
+                    pricePerHour: Number(document.getElementById('vm-price').value),
+                    imageUrl: document.getElementById('vm-image-url').value.trim()
+                };
+                if (category === 'CAR') {
+                    payload.fuelType = document.getElementById('vm-fuel').value.trim();
+                    payload.seatingCapacity = Number(document.getElementById('vm-seats').value);
+                    payload.fuelSurchargePerHour = Number(document.getElementById('vm-surcharge').value);
+                } else if (category === 'BIKE') {
+                    payload.engineCC = Number(document.getElementById('vm-cc').value);
+                    payload.helmetIncluded = document.getElementById('vm-helmet').checked;
+                } else if (category === 'THREE_WHEELER') {
+                    payload.fuelType = document.getElementById('vm-tw-fuel').value.trim();
+                    payload.passengerCapacity = Number(document.getElementById('vm-tw-cap').value);
+                } else {
+                    payload.batteryRangeKm = Number(document.getElementById('vm-range').value);
+                    payload.evDiscountRate = Number(document.getElementById('vm-ev-discount').value);
+                }
+                try {
+                    if (id) {
+                        await App.api(`/api/vehicles/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+                        App.showToast('Vehicle updated.', 'success');
+                    } else {
+                        await App.api('/api/vehicles', { method: 'POST', body: JSON.stringify(payload) });
+                        App.showToast('Vehicle added to fleet.', 'success');
+                    }
+                    closeVm();
+                    await refreshAdmin();
+                } catch (err) {
+                    App.showToast(err.message, 'error');
+                } finally {
+                    App.setBtnLoading(btn, false);
+                }
+            });
+
+            document.getElementById('btn-refresh-admin').addEventListener('click', (e) => refreshAdmin(e.currentTarget));
+            document.getElementById('booking-status-filter').addEventListener('change', renderBookings);
+            refreshAdmin();
+        })();
+    </script>
+</body>
+</html>
